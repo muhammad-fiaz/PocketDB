@@ -46,6 +46,10 @@ harness = false
 name = "index_bench"
 harness = false
 
+[[bench]]
+name = "update_delete_agg_bench"
+harness = false
+
 [features]
 default = []
 

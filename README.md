@@ -30,7 +30,7 @@ A Rust-powered, embedded NoSQL document database with a single-file storage mode
 **If you love `PocketDB`, make sure to give it a star!**
 
 > [!NOTE]
-> This project is still in active development. APIs and features may change before the first stable release.
+> > Found a bug or have a suggestion? Please [open an issue](https://github.com/muhammad-fiaz/PocketDB/issues) on GitHub!
 
 ---
 
@@ -280,11 +280,91 @@ Full documentation is available at [muhammad-fiaz.github.io/PocketDB](https://mu
 
 ## Benchmarks
 
-Run the benchmarks:
+Run the benchmarks on your own hardware:
 
 ```bash
 cargo bench
 ```
+
+### Benchmark Results
+
+Results measured on a standard development machine (Rust 2024 Edition, release profile):
+
+#### CRUD Operations
+
+| Operation | Time | Notes |
+|-----------|------|-------|
+| Insert (single) | 20.5 us | Lower is better |
+| Insert (batch 100) | 1.18 ms | Lower is better |
+| Insert (batch 1000) | 1.86 ms | Lower is better |
+| Find One (1K docs) | 10.9 us | Lower is better |
+| Find Many (range, 10K docs) | 1.01 ms | Lower is better |
+| Find + Sort + Limit (5K docs) | 2.70 ms | Lower is better |
+| Count All (10K docs) | 18.4 us | Lower is better |
+| Distinct (10K docs) | 388 us | Lower is better |
+| Upsert (10K docs) | 325 us | Lower is better |
+| Replace One (10K docs) | 165 us | Lower is better |
+| Bulk Write (mixed 100) | 1.13 ms | Lower is better |
+
+#### Update & Delete
+
+| Operation | Time | Notes |
+|-----------|------|-------|
+| Update One $set (10K docs) | 148 us | Lower is better |
+| Update One $inc (10K docs) | 154 us | Lower is better |
+| Update Many (10K docs) | 60.7 ms | Lower is better |
+| Delete One (10K docs) | 3.82 ms | Lower is better |
+| Delete Many (10K docs) | 26.3 ms | Lower is better |
+
+#### Query Filters (10K docs)
+
+| Filter | Time | Notes |
+|--------|------|-------|
+| $eq (equality) | 388 us | Lower is better |
+| $ne (not equal) | 460 us | Lower is better |
+| $gt (greater than) | 438 us | Lower is better |
+| $gte + $lte (range) | 722 us | Lower is better |
+| $in (in list) | 408 us | Lower is better |
+| $or (logical or) | 605 us | Lower is better |
+| $and + $gte + $lte (complex) | 603 us | Lower is better |
+| $exists | 333 us | Lower is better |
+| $startsWith | 388 us | Lower is better |
+| $regex | 6.99 ms | Lower is better |
+| $all (array) | 3.45 ms | Lower is better |
+| $size (array length) | 1.28 ms | Lower is better |
+
+#### Indexes (10K docs)
+
+| Operation | Time | Notes |
+|-----------|------|-------|
+| B+Tree index lookup | 145 us | Lower is better |
+| Hash index lookup | 118 us | Lower is better |
+| Full scan (no index) | 309 us | Lower is better |
+| Create B+Tree index | 3.50 ms | Lower is better |
+
+#### Aggregation Pipeline
+
+| Operation | Time | Notes |
+|-----------|------|-------|
+| $group + count (10K docs) | 11.5 ms | Lower is better |
+| $match + $sort + $limit (10K docs) | 9.98 ms | Lower is better |
+| $project (10K docs) | 13.6 ms | Lower is better |
+| $unwind (5K docs) | 15.1 ms | Lower is better |
+
+#### Transactions
+
+| Operation | Time | Notes |
+|-----------|------|-------|
+| Commit (100 inserts) | 17.6 ms | Lower is better |
+| Commit (1000 inserts) | 21.5 ms | Lower is better |
+| Rollback (100 inserts) | 12.1 ms | Lower is better |
+| Multi-collection commit | 14.5 ms | Lower is better |
+
+#### Integrity
+
+| Operation | Time | Notes |
+|-----------|------|-------|
+| Validate (1K docs) | 2.94 us | Lower is better |
 
 ---
 
