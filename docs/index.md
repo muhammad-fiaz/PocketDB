@@ -3,7 +3,6 @@ layout: home
 title: PocketDB | A Simple, Fast, High-Performance Embedded NoSQL Database
 description: PocketDB is a fast, embedded, single-file NoSQL document and key-value database for Rust.
 keywords: pocketdb, rust, embedded, database, nosql, document database, key-value store
----
 
 hero:
   name: PocketDB
@@ -22,6 +21,7 @@ hero:
     - theme: alt
       text: GitHub
       link: https://github.com/muhammad-fiaz/PocketDB
+
 features:
   - icon: 🗄️
     title: Embedded
