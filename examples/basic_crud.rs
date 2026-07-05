@@ -2,9 +2,11 @@
 use pocketdb::doc;
 use pocketdb::prelude::*;
 use pocketdb::query::UpdateExpression;
+use tempfile::tempdir;
 
 fn main() -> pocketdb::Result<()> {
-    let db = Database::open("example.pdb")?;
+    let dir = tempdir().unwrap();
+    let db = Database::open(dir.path().join("test.pdb"))?;
     let users = db.collection("users")?;
 
     let id1 = users.insert(doc! { "name" => "Alice", "age" => 30 })?;
@@ -30,6 +32,6 @@ fn main() -> pocketdb::Result<()> {
     users.delete_one(&Filter::eq("_id", PocketValue::ObjectId(id2)))?;
     println!("Deleted Bob");
 
-    std::fs::remove_file("example.pdb").ok();
+    println!("basic_crud example completed successfully");
     Ok(())
 }

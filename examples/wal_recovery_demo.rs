@@ -8,7 +8,7 @@ use tempfile::tempdir;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempdir()?;
-    let db_path = dir.path().join("wal_demo.pdb");
+    let db_path = dir.path().join("test.pdb");
 
     // Create and populate a database — all writes go through WAL
     {
@@ -44,13 +44,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let wal = WalWriter::open(&wal_path)?;
         let tx_id = wal.begin_transaction()?;
         println!("WAL transaction started: tx_id={}", tx_id);
-        wal.commit_transaction()?;
+        wal.commit_transaction(tx_id)?;
         println!("WAL transaction committed");
 
         // Rollback path
         let tx_id2 = wal.begin_transaction()?;
         println!("WAL transaction started: tx_id={}", tx_id2);
-        wal.rollback_transaction()?;
+        wal.rollback_transaction(tx_id2)?;
         println!("WAL transaction rolled back");
     }
 

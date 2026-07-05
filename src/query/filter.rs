@@ -1,4 +1,4 @@
-//! Filter expressions — MongoDB-compatible comparison, logical, element, and string operators.
+//! Filter expressions — comparison, logical, element, and string operators for querying documents.
 use crate::document::{Document, PocketValue};
 
 /// A composable filter expression for querying documents.

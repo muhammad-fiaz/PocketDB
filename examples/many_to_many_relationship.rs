@@ -5,7 +5,7 @@ use tempfile::tempdir;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempdir()?;
-    let db = Database::open(dir.path().join("rel_NtoN.pdb"))?;
+    let db = Database::open(dir.path().join("test.pdb"))?;
 
     let students = db.collection("students")?;
     let courses = db.collection("courses")?;

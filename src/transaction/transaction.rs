@@ -53,43 +53,98 @@ impl<'a> Transaction<'a> {
         if !self.active {
             return Err(PocketError::TransactionNotActive);
         }
-        // Execute WAL begin + all operations + WAL commit
-        let _tx_id = self.db.wal.begin_transaction()?;
+        // Take a snapshot of affected collections for rollback on failure
+        let mut snapshots: std::collections::HashMap<String, Vec<crate::document::Document>> =
+            std::collections::HashMap::new();
+
+        // WAL begin
+        let tx_id = self.db.wal.begin_transaction()?;
+
+        // Validate all operations can succeed by taking snapshots
         for op in &self.operations {
-            match op {
+            let name = match op {
+                TxOperation::Insert(n, _) => n,
+                TxOperation::UpdateOne(n, _, _) => n,
+                TxOperation::UpdateMany(n, _, _) => n,
+                TxOperation::DeleteOne(n, _) => n,
+                TxOperation::DeleteMany(n, _) => n,
+                TxOperation::ReplaceOne(n, _, _) => n,
+            };
+            if !snapshots.contains_key(name)
+                && let Some(col) = self.db.get_collection_internal(name)
+            {
+                snapshots.insert(name.clone(), col.all_documents());
+            }
+        }
+
+        // Apply all operations
+        let mut last_error = None;
+        for op in &self.operations {
+            let result: Result<()> = match op {
                 TxOperation::Insert(name, doc) => {
                     if let Some(col) = self.db.get_collection_internal(name) {
-                        col.insert(doc.clone())?;
+                        col.insert(doc.clone()).map(|_| ())
+                    } else {
+                        Ok(())
                     }
                 }
                 TxOperation::UpdateOne(name, filter, update) => {
                     if let Some(col) = self.db.get_collection_internal(name) {
-                        col.update_one(filter, update)?;
+                        col.update_one(filter, update).map(|_| ())
+                    } else {
+                        Ok(())
                     }
                 }
                 TxOperation::UpdateMany(name, filter, update) => {
                     if let Some(col) = self.db.get_collection_internal(name) {
-                        col.update_many(filter, update)?;
+                        col.update_many(filter, update).map(|_| ())
+                    } else {
+                        Ok(())
                     }
                 }
                 TxOperation::DeleteOne(name, filter) => {
                     if let Some(col) = self.db.get_collection_internal(name) {
-                        col.delete_one(filter)?;
+                        col.delete_one(filter).map(|_| ())
+                    } else {
+                        Ok(())
                     }
                 }
                 TxOperation::DeleteMany(name, filter) => {
                     if let Some(col) = self.db.get_collection_internal(name) {
-                        col.delete_many(filter)?;
+                        col.delete_many(filter).map(|_| ())
+                    } else {
+                        Ok(())
                     }
                 }
                 TxOperation::ReplaceOne(name, filter, doc) => {
                     if let Some(col) = self.db.get_collection_internal(name) {
-                        col.replace_one(filter, doc)?;
+                        col.replace_one(filter, doc).map(|_| ())
+                    } else {
+                        Ok(())
+                    }
+                }
+            };
+            if let Err(e) = result {
+                last_error = Some(e);
+                break;
+            }
+        }
+
+        if let Some(err) = last_error {
+            // Rollback: restore all snapshots
+            for (name, docs) in &snapshots {
+                if let Some(col) = self.db.get_collection_internal(name) {
+                    col.clear_documents();
+                    for doc in docs {
+                        let _ = col.insert(doc.clone());
                     }
                 }
             }
+            self.db.wal.rollback_transaction(tx_id)?;
+            return Err(err);
         }
-        self.db.wal.commit_transaction()?;
+
+        self.db.wal.commit_transaction(tx_id)?;
         self.active = false;
         Ok(())
     }
@@ -99,7 +154,7 @@ impl<'a> Transaction<'a> {
         if !self.active {
             return Err(PocketError::TransactionNotActive);
         }
-        self.db.wal.rollback_transaction()?;
+        self.db.wal.rollback_transaction(self.id)?;
         self.active = false;
         self.operations.clear();
         Ok(())

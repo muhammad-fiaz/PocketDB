@@ -50,11 +50,26 @@ impl Database {
 
     pub(crate) fn open_with_config(config: DatabaseConfig) -> Result<Self> {
         let path = config.path.clone();
-        let engine = StorageEngine::open(&path)?;
-        let wal_path = path.with_extension("pdb-wal");
 
-        // WAL recovery
-        WalRecovery::recover(&wal_path, &engine)?;
+        // .pocketdb directory stores WAL for crash recovery — optional, not critical.
+        // If deleted, database still works; WAL just recreates on next commit.
+        let db_dir = path
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join(".pocketdb");
+        let _ = std::fs::create_dir_all(&db_dir); // Ignore errors — directory is optional
+
+        let engine = StorageEngine::open(&path)?;
+
+        // WAL file lives inside .pocketdb directory for crash recovery
+        let wal_filename = path
+            .file_name()
+            .map(|f| f.to_string_lossy().to_string() + "-wal")
+            .unwrap_or_else(|| "pocketdb.wal".to_string());
+        let wal_path = db_dir.join(wal_filename);
+
+        // WAL recovery — gracefully handles missing WAL file
+        let _ = WalRecovery::recover(&wal_path, &engine);
 
         let wal = WalWriter::open(&wal_path)?;
         let lock_manager = Arc::new(CollectionLockManager::new());

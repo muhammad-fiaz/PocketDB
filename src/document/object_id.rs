@@ -1,6 +1,6 @@
 //! Unique document identifier generation.
 //!
-//! `ObjectId` generates 12-byte unique identifiers (similar to MongoDB's ObjectId)
+//! `ObjectId` generates 12-byte unique identifiers for documents.
 //! composed of a 4-byte timestamp, 4-byte random component, and 4-byte counter.
 //! This provides monotonic ordering, collision resistance, and easy extraction
 //! of creation time.
@@ -41,13 +41,17 @@ pub struct ObjectId {
 impl ObjectId {
     /// Generates a new unique ObjectId using the current timestamp, a random
     /// component, and an atomic counter for thread-safety.
+    /// Uses seconds since 2024-01-01 for the 4-byte timestamp.
     pub fn new() -> Self {
-        let timestamp = current_timestamp_millis() as u32;
+        let now_ms = current_timestamp_millis();
+        // Use seconds since 2024-01-01 for better range
+        let epoch_ms: u64 = 1704067200000;
+        let seconds = (now_ms.saturating_sub(epoch_ms) / 1000) as u32;
         let random_part: u32 = rand_u32();
         let counter = COUNTER.fetch_add(1, Ordering::Relaxed);
 
         let mut bytes = [0u8; 12];
-        bytes[0..4].copy_from_slice(&timestamp.to_be_bytes());
+        bytes[0..4].copy_from_slice(&seconds.to_be_bytes());
         bytes[4..8].copy_from_slice(&random_part.to_be_bytes());
         bytes[8..12].copy_from_slice(&counter.to_be_bytes());
 

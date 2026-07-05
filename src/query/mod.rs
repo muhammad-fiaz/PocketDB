@@ -13,7 +13,7 @@ pub mod query_builder;
 pub mod relationship_lookup;
 /// Sort specification for ordering query results.
 pub mod sort;
-/// MongoDB-compatible update operators.
+/// Update operators for document modification.
 pub mod update_operators;
 /// An accumulator for the $group stage.
 pub use aggregation_pipeline::Accumulator;

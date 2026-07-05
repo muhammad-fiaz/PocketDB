@@ -5,7 +5,7 @@ use tempfile::tempdir;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempdir()?;
-    let db = Database::open(dir.path().join("search.pdb"))?;
+    let db = Database::open(dir.path().join("test.pdb"))?;
     let articles = db.collection("articles")?;
 
     let texts = [
@@ -23,7 +23,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ),
         (
             "NoSQL Document Stores",
-            "MongoDB, CouchDB, and PocketDB are document-oriented NoSQL stores.",
+            "PocketDB, CouchDB, and other NoSQL databases are document-oriented stores.",
         ),
         (
             "Embedded Systems in Rust",

@@ -6,7 +6,7 @@ use tempfile::tempdir;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempdir()?;
-    let db = Database::open(dir.path().join("ttl.pdb"))?;
+    let db = Database::open(dir.path().join("test.pdb"))?;
     let sessions = db.collection("sessions")?;
 
     // Create a TTL index: documents expire 60 seconds after their `created_at` value.

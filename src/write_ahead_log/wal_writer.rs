@@ -80,7 +80,10 @@ impl WalWriter {
         header[1..9].copy_from_slice(&seq.to_be_bytes());
         header[9..13].copy_from_slice(&tx_id.to_be_bytes());
         header[13..17].copy_from_slice(&page_number.to_be_bytes());
-        let checksum = compute_checksum(&header[0..17]);
+        let mut checksum = compute_checksum(&header[0..17]);
+        if let Some(data) = page_data {
+            checksum = checksum.wrapping_add(compute_checksum(data));
+        }
         header[17..21].copy_from_slice(&checksum.to_be_bytes());
         let mut writer = self.writer.lock();
         writer.write_all(&header)?;
@@ -100,17 +103,15 @@ impl WalWriter {
         Ok(id)
     }
 
-    /// Commits the current transaction, syncing the WAL to disk.
-    pub fn commit_transaction(&self) -> Result<()> {
-        let tx_id = *self.tx_id.read();
+    /// Commits the given transaction, syncing the WAL to disk.
+    pub fn commit_transaction(&self, tx_id: u32) -> Result<()> {
         self.write_frame(WalFrameType::TxCommit, 0, None, tx_id)?;
         self.sync()?;
         Ok(())
     }
 
-    /// Rolls back the current transaction without applying changes.
-    pub fn rollback_transaction(&self) -> Result<()> {
-        let tx_id = *self.tx_id.read();
+    /// Rolls back the given transaction without applying changes.
+    pub fn rollback_transaction(&self, tx_id: u32) -> Result<()> {
         self.write_frame(WalFrameType::TxRollback, 0, None, tx_id)?;
         Ok(())
     }
@@ -160,7 +161,7 @@ mod tests {
         let wal = WalWriter::open(&path).unwrap();
         let tx_id = wal.begin_transaction().unwrap();
         assert_eq!(tx_id, 1);
-        wal.commit_transaction().unwrap();
+        wal.commit_transaction(tx_id).unwrap();
         assert!(wal.sequence() > 0);
     }
 

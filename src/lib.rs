@@ -5,16 +5,30 @@
 //!
 //! A fast, embedded, single-file NoSQL document database for Rust.
 //!
-//! PocketDB combines SQLite's embedding model with MongoDB-equivalent query
-//! semantics. It provides full ACID transactions, B+Tree indexing, WAL-based
-//! crash recovery, aggregation pipelines, and all four join types.
+//! PocketDB stores all data in a single `.pdb` file. A `.pocketdb/` directory
+//! is auto-created alongside it for WAL (crash recovery) — this is optional
+//! and can be deleted without affecting your data.
+//!
+//! ## File Structure
+//!
+//! ```text
+//! your_project/
+//! ├── mydata.pdb              # Your database (single file, all data)
+//! └── .pocketdb/              # Auto-created, optional (WAL for crash recovery)
+//!     └── mydata.pdb-wal      # WAL file (can be deleted safely)
+//! ```
 //!
 //! ## Quick Start
 //!
 //! ```no_run
 //! use pocketdb::Database;
 //!
-//! let db = Database::open("data.pdb").unwrap();
+//! // Opens/creates database in current directory
+//! let db = Database::open("mydata.pdb").unwrap();
+//!
+//! // Or specify a custom path
+//! let db = Database::open("/path/to/mydata.pdb").unwrap();
+//!
 //! let users = db.collection("users").unwrap();
 //! let id = users.insert(pocketdb::Document::new()).unwrap();
 //! ```

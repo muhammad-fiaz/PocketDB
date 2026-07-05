@@ -50,7 +50,7 @@ pub enum PocketValue {
 }
 
 impl PocketValue {
-    /// Returns the type name as a string, matching MongoDB type names.
+    /// Returns the type name as a string.
     pub fn type_name(&self) -> &'static str {
         match self {
             PocketValue::Null => "null",
@@ -375,6 +375,12 @@ impl From<serde_json::Value> for PocketValue {
                     && let Some(millis) = val.as_i64()
                 {
                     return PocketValue::DateTime(millis);
+                }
+                if let Some(val) = map.get("$oid")
+                    && let Some(s) = val.as_str()
+                    && let Ok(id) = crate::document::ObjectId::from_hex(s)
+                {
+                    return PocketValue::ObjectId(id);
                 }
                 if let Some(pattern) = map.get("$regex") {
                     let options = map

@@ -3,13 +3,13 @@ name = "pocketdb"
 version = "0.1.0"
 edition = "2024"
 authors = ["Muhammad Fiaz <contact@muhammadfiaz.com>"]
-description = "A fast, embedded, single-file NoSQL document database for Rust — SQLite's embedding model with MongoDB-equivalent semantics."
+description = "A fast, embedded, single-file NoSQL document database for Rust built entirely from scratch."
 license = "MIT"
 repository = "https://github.com/muhammad-fiaz/PocketDB"
 homepage = "https://github.com/muhammad-fiaz/PocketDB"
 documentation = "https://muhammad-fiaz.github.io/PocketDB"
 readme = "README.md"
-keywords = ["database", "nosql", "embedded", "document", "mongodb"]
+keywords = ["database", "nosql", "embedded", "document", "database"]
 categories = ["database-implementations", "data-structures", "caching", "embedded"]
 
 [lib]

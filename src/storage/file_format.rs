@@ -76,6 +76,11 @@ impl FileHeader {
             return Err(PocketError::UnsupportedVersion(version));
         }
         let page_size = u32::from_be_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
+        if !(512..=65536).contains(&page_size) {
+            return Err(PocketError::InvalidFileFormat(format!(
+                "Invalid page size: {page_size} (must be 512..=65536)"
+            )));
+        }
         let total_pages = u32::from_be_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]);
         let freelist_head = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
         let catalog_root = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);

@@ -9,7 +9,7 @@ use tempfile::tempdir;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempdir()?;
-    let db = Database::open(dir.path().join("agg.pdb"))?;
+    let db = Database::open(dir.path().join("test.pdb"))?;
     let sales = db.collection("sales")?;
 
     // Insert sales records

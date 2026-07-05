@@ -6,7 +6,7 @@ use tempfile::tempdir;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // One line to open (or create) a database — zero config required.
     let dir = tempdir()?;
-    let db = Database::open(dir.path().join("my_app.pdb"))?;
+    let db = Database::open(dir.path().join("test.pdb"))?;
 
     // Get (or create) a collection by name.
     let users = db.collection("users")?;

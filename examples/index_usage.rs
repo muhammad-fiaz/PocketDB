@@ -6,7 +6,7 @@ use tempfile::tempdir;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempdir()?;
-    let db = Database::open(dir.path().join("index.pdb"))?;
+    let db = Database::open(dir.path().join("test.pdb"))?;
     let products = db.collection("products")?;
 
     // Insert 1,000 products

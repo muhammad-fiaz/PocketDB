@@ -1,4 +1,4 @@
-//! Aggregation pipeline — MongoDB-compatible pipeline stages.
+//! Aggregation pipeline — pipeline stages for data analysis and transformation.
 use std::collections::HashMap;
 
 use crate::document::{Document, PocketValue};

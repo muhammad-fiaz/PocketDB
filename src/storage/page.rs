@@ -121,6 +121,7 @@ impl Page {
         let end = offset as usize + bytes.len();
         self.data[offset as usize..end].copy_from_slice(bytes);
         self.free_offset = end as u16;
+        self.item_count += 1;
         self.data[2..4].copy_from_slice(&self.item_count.to_be_bytes());
         self.data[8..12].copy_from_slice(&(self.free_offset as u32).to_be_bytes());
         Some(offset)

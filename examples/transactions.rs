@@ -1,9 +1,11 @@
 //! Transaction example for PocketDB.
 use pocketdb::doc;
 use pocketdb::prelude::*;
+use tempfile::tempdir;
 
 fn main() -> pocketdb::Result<()> {
-    let db = Database::open("tx_example.pdb")?;
+    let dir = tempdir().unwrap();
+    let db = Database::open(dir.path().join("test.pdb"))?;
 
     let mut tx = db.begin_transaction()?;
     {
@@ -25,6 +27,6 @@ fn main() -> pocketdb::Result<()> {
     let col = db.collection("accounts")?;
     println!("Final account count: {}", col.len());
 
-    std::fs::remove_file("tx_example.pdb").ok();
+    println!("transactions example completed successfully");
     Ok(())
 }

@@ -1,4 +1,4 @@
-//! Update operators — MongoDB-compatible document modification operators.
+//! Update operators — document modification operators.
 use crate::document::{Document, PocketValue};
 use std::collections::HashMap;
 

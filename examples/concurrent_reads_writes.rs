@@ -7,7 +7,7 @@ use tempfile::tempdir;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempdir()?;
-    let db = Arc::new(Database::open(dir.path().join("concurrent.pdb"))?);
+    let db = Arc::new(Database::open(dir.path().join("test.pdb"))?);
 
     // Seed with 100 documents
     {

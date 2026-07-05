@@ -5,7 +5,7 @@ use tempfile::tempdir;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempdir()?;
-    let db_path = dir.path().join("main.pdb");
+    let db_path = dir.path().join("test.pdb");
     let backup_path = dir.path().join("backup.pdb");
     let restored_path = dir.path().join("restored.pdb");
 

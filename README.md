@@ -5,12 +5,12 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![CI](https://github.com/muhammad-fiaz/PocketDB/actions/workflows/ci.yml/badge.svg)](https://github.com/muhammad-fiaz/PocketDB/actions)
 
-A fast, embedded, single-file NoSQL document database for Rust — SQLite's embedding model with MongoDB-equivalent semantics.
+A fast, embedded, single-file NoSQL document database for Rust built entirely from scratch with zero dependencies on external database engines.
 
 ## Features
 
 - **Embedded & Zero-Config** — single file, no server, open and go
-- **MongoDB-Compatible Queries** — `$eq`, `$gt`, `$in`, `$regex`, `$and`, `$or`, and more
+- **Rich Query Operators** — `$eq`, `$gt`, `$in`, `$regex`, `$and`, `$or`, and more
 - **ACID Transactions** — multi-collection atomic operations with commit and rollback
 - **B+Tree Index** — sorted range queries with O(log n) lookups
 - **Hash Index** — O(1) equality lookups

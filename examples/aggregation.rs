@@ -2,9 +2,11 @@
 use pocketdb::doc;
 use pocketdb::prelude::*;
 use pocketdb::query::{AggregationPipeline, SortField};
+use tempfile::tempdir;
 
 fn main() -> pocketdb::Result<()> {
-    let db = Database::open("agg_example.pdb")?;
+    let dir = tempdir().unwrap();
+    let db = Database::open(dir.path().join("test.pdb"))?;
     let orders = db.collection("orders")?;
 
     orders.insert(doc! { "product" => "Widget", "quantity" => 10, "status" => "shipped" })?;
@@ -23,6 +25,6 @@ fn main() -> pocketdb::Result<()> {
     let result = pipeline.execute(&docs);
     println!("Top 2 orders by quantity: {} results", result.len());
 
-    std::fs::remove_file("agg_example.pdb").ok();
+    println!("aggregation example completed successfully");
     Ok(())
 }

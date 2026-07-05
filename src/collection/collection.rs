@@ -477,6 +477,13 @@ impl Collection {
         Ok(())
     }
 
+    /// Clears all documents without dropping indexes (for transaction rollback).
+    pub(crate) fn clear_documents(&self) {
+        let _lock = self.lock_manager.write_lock(&self.name);
+        self.documents.write().clear();
+        self.cache.lock().clear();
+    }
+
     /// Rebuilds all indexes from scratch.
     pub fn reindex(&self) -> Result<()> {
         let _lock = self.lock_manager.write_lock(&self.name);
