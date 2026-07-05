@@ -10,6 +10,21 @@ keywords: pocketdb, rust, embedded, database, filter api, query builders, and, o
 
 The `Filter` enum provides composable filter expressions for querying documents.
 
+## Installation
+
+Add PocketDB to your `Cargo.toml`:
+
+```toml
+[dependencies]
+pocketdb = "0.1"
+```
+
+Or via the command line:
+
+```bash
+cargo add pocketdb
+```
+
 ## Import
 
 ```rust

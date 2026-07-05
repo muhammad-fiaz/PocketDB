@@ -7,7 +7,6 @@ use crate::error::Result;
 use crate::index::{IndexManager, IndexSpec};
 use crate::query::sort::{SortDirection, SortField, sort_documents};
 use crate::query::{AggregationPipeline, ExplainPlan, Filter, ScanType, UpdateExpression};
-use crate::storage::storage_engine::StorageEngine;
 use std::sync::Arc;
 
 /// Bulk write operation for mixed batch operations.
@@ -32,9 +31,6 @@ pub enum BulkOp {
 pub struct Collection {
     /// The collection name.
     pub(crate) name: String,
-    /// The underlying storage engine.
-    #[allow(dead_code)]
-    pub(crate) engine: Arc<StorageEngine>,
     /// In-memory document storage.
     pub(crate) documents: parking_lot::RwLock<Vec<Document>>,
     /// Index manager for this collection.
@@ -49,14 +45,9 @@ pub struct Collection {
 
 impl Collection {
     /// Creates a new collection with the given name.
-    pub fn new(
-        name: &str,
-        engine: Arc<StorageEngine>,
-        lock_manager: Arc<CollectionLockManager>,
-    ) -> Self {
+    pub fn new(name: &str, lock_manager: Arc<CollectionLockManager>) -> Self {
         Collection {
             name: name.to_string(),
-            engine,
             documents: parking_lot::RwLock::new(Vec::new()),
             index_manager: parking_lot::RwLock::new(IndexManager::new()),
             cache: parking_lot::Mutex::new(DocumentCache::new(1000)),
@@ -575,13 +566,16 @@ impl<'a> CollectionQuery<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::storage::storage_engine::StorageEngine;
     use tempfile::tempdir;
+
+    use std::sync::Arc;
 
     fn make_collection() -> Collection {
         let dir = tempdir().unwrap();
-        let engine = StorageEngine::open(dir.path().join("test.pdb")).unwrap();
+        let _engine = StorageEngine::open(dir.path().join("test.pdb")).unwrap();
         let lock_mgr = Arc::new(CollectionLockManager::new());
-        Collection::new("test", engine, lock_mgr)
+        Collection::new("test", lock_mgr)
     }
 
     #[test]

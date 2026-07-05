@@ -187,7 +187,7 @@ impl AggregationPipeline {
     }
 
     /// Executes the aggregation pipeline against the given documents and returns the results.
-    pub fn execute(&self, docs: &[Document]) -> Vec<Document> {
+    pub fn execute(&self, docs: &[Document]) -> crate::error::Result<Vec<Document>> {
         let mut current: Vec<Document> = docs.to_vec();
         for stage in &self.stages {
             current = match stage {
@@ -316,10 +316,19 @@ impl AggregationPipeline {
                     }
                     result
                 }
-                PipelineStage::Out { .. } | PipelineStage::Merge { .. } => current,
+                PipelineStage::Out { collection } => {
+                    return Err(crate::error::PocketError::NotImplemented(format!(
+                        "$out stage requires a database reference. Use Database::export_collection_json() to write results to '{collection}'"
+                    )));
+                }
+                PipelineStage::Merge { collection } => {
+                    return Err(crate::error::PocketError::NotImplemented(format!(
+                        "$merge stage requires a database reference. Use Database::export_collection_json() to merge results into '{collection}'"
+                    )));
+                }
             };
         }
-        current
+        Ok(current)
     }
 }
 
@@ -436,7 +445,8 @@ mod tests {
         let docs = test_docs();
         let result = AggregationPipeline::new()
             .match_(Filter::gte("age", PocketValue::Int(30)))
-            .execute(&docs);
+            .execute(&docs)
+            .unwrap();
         assert_eq!(result.len(), 3); // Alice, Charlie, Eve
     }
 
@@ -445,7 +455,8 @@ mod tests {
         let docs = test_docs();
         let result = AggregationPipeline::new()
             .match_(Filter::eq("dept", PocketValue::String("sales".into())))
-            .execute(&docs);
+            .execute(&docs)
+            .unwrap();
         assert_eq!(result.len(), 2); // Bob, Diana
     }
 
@@ -454,7 +465,8 @@ mod tests {
         let docs = test_docs();
         let result = AggregationPipeline::new()
             .sort(vec![SortField::asc("age")])
-            .execute(&docs);
+            .execute(&docs)
+            .unwrap();
         assert_eq!(
             result[0].get("name"),
             Some(&PocketValue::String("Diana".into()))
@@ -470,35 +482,39 @@ mod tests {
         let docs = test_docs();
         let result = AggregationPipeline::new()
             .sort(vec![SortField::desc("age")])
-            .execute(&docs);
+            .execute(&docs)
+            .unwrap();
         assert_eq!(result[0].get("age"), Some(&PocketValue::Int(40)));
     }
 
     #[test]
     fn test_limit_stage() {
         let docs = test_docs();
-        let result = AggregationPipeline::new().limit(2).execute(&docs);
+        let result = AggregationPipeline::new().limit(2).execute(&docs).unwrap();
         assert_eq!(result.len(), 2);
     }
 
     #[test]
     fn test_skip_stage() {
         let docs = test_docs();
-        let result = AggregationPipeline::new().skip(3).execute(&docs);
+        let result = AggregationPipeline::new().skip(3).execute(&docs).unwrap();
         assert_eq!(result.len(), 2);
     }
 
     #[test]
     fn test_skip_beyond_length_returns_empty() {
         let docs = test_docs();
-        let result = AggregationPipeline::new().skip(100).execute(&docs);
+        let result = AggregationPipeline::new().skip(100).execute(&docs).unwrap();
         assert!(result.is_empty());
     }
 
     #[test]
     fn test_count_stage() {
         let docs = test_docs();
-        let result = AggregationPipeline::new().count("total").execute(&docs);
+        let result = AggregationPipeline::new()
+            .count("total")
+            .execute(&docs)
+            .unwrap();
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].get("total"), Some(&PocketValue::Int(5)));
     }
@@ -509,7 +525,8 @@ mod tests {
         let result = AggregationPipeline::new()
             .match_(Filter::eq("dept", PocketValue::String("eng".into())))
             .count("eng_count")
-            .execute(&docs);
+            .execute(&docs)
+            .unwrap();
         assert_eq!(result[0].get("eng_count"), Some(&PocketValue::Int(3)));
     }
 
@@ -525,7 +542,8 @@ mod tests {
                     input_field: "dept".to_string(),
                 }],
             })
-            .execute(&docs);
+            .execute(&docs)
+            .unwrap();
         // Two distinct departments
         assert_eq!(result.len(), 2);
         // Each group has a count field
@@ -544,7 +562,8 @@ mod tests {
                     input_field: "age".to_string(),
                 }],
             })
-            .execute(&docs);
+            .execute(&docs)
+            .unwrap();
         // eng: 30+35+40=105; sales: 25+22=47
         let eng = result
             .iter()
@@ -565,7 +584,8 @@ mod tests {
                     input_field: "age".to_string(),
                 }],
             })
-            .execute(&docs);
+            .execute(&docs)
+            .unwrap();
         let eng = result
             .iter()
             .find(|d| d.get("_id") == Some(&PocketValue::String("eng".into())))
@@ -585,7 +605,10 @@ mod tests {
                 PocketValue::String("fast".into()),
             ]),
         );
-        let result = AggregationPipeline::new().unwind("tags").execute(&[doc]);
+        let result = AggregationPipeline::new()
+            .unwind("tags")
+            .execute(&[doc])
+            .unwrap();
         // One document per array element
         assert_eq!(result.len(), 3);
         assert_eq!(
@@ -598,7 +621,10 @@ mod tests {
     fn test_project_include() {
         let docs = test_docs();
         let proj = Projection::include(&["name"]);
-        let result = AggregationPipeline::new().project(proj).execute(&docs);
+        let result = AggregationPipeline::new()
+            .project(proj)
+            .execute(&docs)
+            .unwrap();
         assert_eq!(result.len(), 5);
         // name must be present, age/dept excluded
         assert!(result[0].get("name").is_some());
@@ -610,7 +636,8 @@ mod tests {
         let docs = test_docs();
         let result = AggregationPipeline::new()
             .set("source", PocketValue::String("imported".into()))
-            .execute(&docs);
+            .execute(&docs)
+            .unwrap();
         assert!(
             result
                 .iter()
@@ -621,7 +648,10 @@ mod tests {
     #[test]
     fn test_unset_stage_removes_field() {
         let docs = test_docs();
-        let result = AggregationPipeline::new().unset("dept").execute(&docs);
+        let result = AggregationPipeline::new()
+            .unset("dept")
+            .execute(&docs)
+            .unwrap();
         assert!(result.iter().all(|d| d.get("dept").is_none()));
     }
 
@@ -632,7 +662,8 @@ mod tests {
             .match_(Filter::eq("dept", PocketValue::String("eng".into())))
             .sort(vec![SortField::asc("age")])
             .limit(2)
-            .execute(&docs);
+            .execute(&docs)
+            .unwrap();
         assert_eq!(result.len(), 2);
         // Youngest two eng: Alice(30), Charlie(35)
         assert_eq!(result[0].get("age"), Some(&PocketValue::Int(30)));
@@ -651,7 +682,8 @@ mod tests {
                     input_field: "name".to_string(),
                 }],
             })
-            .execute(&docs);
+            .execute(&docs)
+            .unwrap();
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].get("count"), Some(&PocketValue::Int(5)));
     }
@@ -675,7 +707,8 @@ mod tests {
                     },
                 ],
             })
-            .execute(&docs);
+            .execute(&docs)
+            .unwrap();
         assert_eq!(result[0].get("min_age"), Some(&PocketValue::Int(22)));
         assert_eq!(result[0].get("max_age"), Some(&PocketValue::Int(40)));
     }
@@ -683,14 +716,14 @@ mod tests {
     #[test]
     fn test_sample_truncates_to_size() {
         let docs = test_docs();
-        let result = AggregationPipeline::new().sample(3).execute(&docs);
+        let result = AggregationPipeline::new().sample(3).execute(&docs).unwrap();
         assert_eq!(result.len(), 3);
     }
 
     #[test]
     fn test_empty_pipeline_passthrough() {
         let docs = test_docs();
-        let result = AggregationPipeline::new().execute(&docs);
+        let result = AggregationPipeline::new().execute(&docs).unwrap();
         assert_eq!(result.len(), docs.len());
     }
 }

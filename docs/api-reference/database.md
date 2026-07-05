@@ -10,6 +10,21 @@ keywords: pocketdb, rust, embedded, database, database api, collection managemen
 
 The `Database` struct is the main entry point for all PocketDB operations.
 
+## Installation
+
+Add PocketDB to your `Cargo.toml`:
+
+```toml
+[dependencies]
+pocketdb = "0.1"
+```
+
+Or via the command line:
+
+```bash
+cargo add pocketdb
+```
+
 ## Import
 
 ```rust
@@ -197,6 +212,92 @@ Imports documents from a JSON array file into a collection.
 - `src` — Source JSON file path
 
 **Returns:** `Result<usize>` — Number of documents imported
+
+---
+
+### `Database::validate`
+
+```rust
+pub fn validate(&self) -> Result<bool>
+```
+
+Validates the database integrity by checking all page checksums. Returns `Ok(true)` if all pages are valid, `Ok(false)` if any page has a checksum mismatch.
+
+**Example:**
+```rust
+let db = Database::open("mydata.pdb")?;
+if db.validate()? {
+    println!("Database is healthy");
+} else {
+    eprintln!("Corruption detected — run Database::repair()");
+}
+```
+
+---
+
+### `Database::repair`
+
+```rust
+pub fn repair(path: impl AsRef<Path>) -> Result<usize>
+```
+
+Static method that validates and attempts to repair a corrupted database file. Reads every page, identifies corrupted ones, and cleans up stale WAL files.
+
+**Parameters:**
+- `path` — Path to the database file
+
+**Returns:** `Result<usize>` — Number of corrupted pages found
+
+**Example:**
+```rust
+let corrupted = Database::repair("mydata.pdb")?;
+println!("Found {} corrupted pages", corrupted);
+```
+
+---
+
+### `Database::cleanup_orphaned`
+
+```rust
+pub fn cleanup_orphaned(path: impl AsRef<Path>) -> Result<bool>
+```
+
+Cleans up orphaned WAL files when the `.pdb` file has been deleted. Only removes WAL files from the `.pocketdb/` directory if the `.pdb` file is missing.
+
+**Parameters:**
+- `path` — Path to the (missing) database file
+
+**Returns:** `Result<bool>` — `true` if cleanup was performed
+
+**Example:**
+```rust
+let cleaned = Database::cleanup_orphaned("deleted.pdb")?;
+```
+
+---
+
+### `Database::compact`
+
+```rust
+pub fn compact(&self) -> Result<()>
+```
+
+Flushes all data to disk and cleans up WAL files.
+
+**Example:**
+```rust
+db.compact()?;
+```
+
+---
+
+### `Database::path`
+
+```rust
+pub fn path(&self) -> &Path
+```
+
+Returns the database file path.
 
 ## DatabaseStats
 

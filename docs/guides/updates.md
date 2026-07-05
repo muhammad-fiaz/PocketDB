@@ -1,14 +1,27 @@
 ---
 title: Update Operators | PocketDB
-description: Guide to modifying documents using update operators in PocketDB, a fast embedded NoSQL database.
-keywords: pocketdb, rust, embedded, database, update expression, set, unset, inc, push, document update
+description: Complete guide to update operators for modifying documents in PocketDB, a fast embedded NoSQL database.
+keywords: pocketdb, rust, embedded, database, update operators, set, unset, inc, push, pull, modification
 ---
-
 
 # Update Operators
 
+PocketDB provides a rich set of update operators for modifying document fields atomically.
 
-Update operators modify documents in place. PocketDB provides a rich set of update operators via the `UpdateExpression` builder.
+## Installation
+
+Add PocketDB to your `Cargo.toml`:
+
+```toml
+[dependencies]
+pocketdb = "0.1"
+```
+
+Or via the command line:
+
+```bash
+cargo add pocketdb
+```
 
 ## Creating Update Expressions
 
@@ -16,24 +29,18 @@ Update operators modify documents in place. PocketDB provides a rich set of upda
 use pocketdb::query::UpdateExpression;
 use pocketdb::PocketValue;
 
-// Builder pattern
+// Single operator
 let update = UpdateExpression::new()
-    .set("name", PocketValue::String("Bob".to_string()))
-    .inc("age", PocketValue::Int(1));
+    .set("name", PocketValue::String("Alice".into()));
+
+// Chained operators
+let update = UpdateExpression::new()
+    .set("name", PocketValue::String("Alice".into()))
+    .inc("age", PocketValue::Int(1))
+    .push("tags", PocketValue::String("admin".into()));
 ```
 
-### Using the `update!` Macro
-
-```rust
-use pocketdb::update;
-
-let u = update! {
-    "$set" => { "name" => "Bob" },
-    "$inc" => { "age" => 1 }
-};
-```
-
-## `$set` — Set Field Value
+## `$set` — Set a Field Value
 
 Sets the value of a field. Creates the field if it doesn't exist.
 
@@ -43,9 +50,7 @@ use pocketdb::query::UpdateExpression;
 
 users.update_one(
     &filter! { "name" => == "Alice" },
-    &UpdateExpression::new()
-        .set("name", PocketValue::String("Alice Smith".to_string()))
-        .set("email", PocketValue::String("alice@example.com".to_string())),
+    &UpdateExpression::new().set("email", PocketValue::String("alice@new.com".into())),
 )?;
 ```
 
@@ -56,13 +61,13 @@ Removes a field from the document.
 ```rust
 users.update_one(
     &filter! { "name" => == "Alice" },
-    &UpdateExpression::new().unset("temp_field"),
+    &UpdateExpression::new().unset("phone"),
 )?;
 ```
 
 ## `$inc` — Increment a Numeric Field
 
-Atomically increments a numeric field by the given amount.
+Atomically increments a numeric field by the given value. Use negative values to decrement.
 
 ```rust
 // Increment age by 1
@@ -72,15 +77,62 @@ users.update_one(
 )?;
 
 // Decrement stock by 5
-products.update_one(
-    &filter! { "sku" => == "WIDGET-001" },
+users.update_one(
+    &filter! { "name" => == "Widget" },
     &UpdateExpression::new().inc("stock", PocketValue::Int(-5)),
 )?;
 
-// Increment a float field
+// Increment balance by 100.50
 users.update_one(
     &filter! { "name" => == "Alice" },
-    &UpdateExpression::new().inc("score", PocketValue::Float(10.5)),
+    &UpdateExpression::new().inc("balance", PocketValue::Float(100.50)),
+)?;
+```
+
+## `$mul` — Multiply a Numeric Field
+
+Multiplies the value of a numeric field by the given factor.
+
+```rust
+// Apply 10% price increase
+users.update_one(
+    &filter! { "category" => == "electronics" },
+    &UpdateExpression::new().mul("price", PocketValue::Float(1.10)),
+)?;
+```
+
+## `$min` — Set to Minimum
+
+Sets the field to the minimum of its current value and the given value.
+
+```rust
+// Only update if new value is smaller
+users.update_one(
+    &filter! { "name" => == "Alice" },
+    &UpdateExpression::new().min("score", PocketValue::Int(50)),
+)?;
+```
+
+## `$max` — Set to Maximum
+
+Sets the field to the maximum of its current value and the given value.
+
+```rust
+// Only update if new value is larger
+users.update_one(
+    &filter! { "name" => == "Alice" },
+    &UpdateExpression::new().max("score", PocketValue::Int(100)),
+)?;
+```
+
+## `$rename` — Rename a Field
+
+Rames a field from one name to another.
+
+```rust
+users.update_one(
+    &filter! { "name" => == "Alice" },
+    &UpdateExpression::new().rename("username", "login_name"),
 )?;
 ```
 
@@ -89,103 +141,50 @@ users.update_one(
 Appends a value to an array field.
 
 ```rust
+// Add a single tag
 users.update_one(
     &filter! { "name" => == "Alice" },
-    &UpdateExpression::new().push("tags", PocketValue::String("premium".to_string())),
+    &UpdateExpression::new().push("tags", PocketValue::String("admin".into())),
 )?;
 ```
 
-If the field doesn't exist, it creates a new array with the value.
+## `$addToSet` — Add to Array (No Duplicates)
 
-## `$pop` — Remove Last Array Element
-
-Removes the last element from an array field.
+Appends a value to an array only if it doesn't already exist.
 
 ```rust
 users.update_one(
     &filter! { "name" => == "Alice" },
-    &UpdateExpression::new().unset("recent_actions"), // Using $pop via operations
+    &UpdateExpression::new().add_to_set("tags", PocketValue::String("admin".into())),
+)?;
+// If "admin" was already in tags, it won't be added again
+```
+
+## `$pop` — Remove from Array
+
+Removes the first element from an array.
+
+```rust
+users.update_one(
+    &filter! { "name" => == "Alice" },
+    &UpdateExpression::new().pop("tags"),
 )?;
 ```
 
-## Additional Operators
+## `$pull` — Remove Matching Elements
 
-### `$mul` — Multiply Field Value
-
-```rust
-use pocketdb::query::{UpdateExpression, UpdateOperation};
-use std::collections::HashMap;
-
-let mut fields = HashMap::new();
-fields.insert("price".to_string(), PocketValue::Float(1.1)); // 10% increase
-let update = UpdateExpression {
-    operations: vec![UpdateOperation {
-        operator: "$mul".to_string(),
-        fields,
-    }],
-};
-```
-
-### `$rename` — Rename a Field
+Removes all elements from an array that match the given value.
 
 ```rust
-let mut fields = HashMap::new();
-fields.insert("old_name".to_string(), PocketValue::String("new_name".to_string()));
-let update = UpdateExpression {
-    operations: vec![UpdateOperation {
-        operator: "$rename".to_string(),
-        fields,
-    }],
-};
+users.update_one(
+    &filter! { "name" => == "Alice" },
+    &UpdateExpression::new().pull("tags", PocketValue::String("banned".into())),
+)?;
 ```
 
-### `$min` / `$max` — Set if Less/Greater
+## Chaining Multiple Operators
 
-Only updates if the new value is less than (`$min`) or greater than (`$max`) the current value:
-
-```rust
-// Only update score if 90 is less than current value
-let mut fields = HashMap::new();
-fields.insert("score".to_string(), PocketValue::Int(90));
-let update = UpdateExpression {
-    operations: vec![UpdateOperation {
-        operator: "$min".to_string(),
-        fields,
-    }],
-};
-```
-
-### `$addToSet` — Add to Array if Not Present
-
-```rust
-// Only adds "rust" if not already in the array
-let mut fields = HashMap::new();
-fields.insert("tags".to_string(), PocketValue::String("rust".to_string()));
-let update = UpdateExpression {
-    operations: vec![UpdateOperation {
-        operator: "$addToSet".to_string(),
-        fields,
-    }],
-};
-```
-
-### `$pull` — Remove Matching Array Elements
-
-```rust
-// Remove all instances of "spam" from tags
-let mut fields = HashMap::new();
-fields.insert("tags".to_string(), PocketValue::String("spam".to_string()));
-let update = UpdateExpression {
-    operations: vec![UpdateOperation {
-        operator: "$pull".to_string(),
-        fields,
-    }],
-};
-```
-
-## Combining Multiple Operators
-
-Chain multiple operators in a single update:
+All operators can be chained in a single update expression:
 
 ```rust
 use pocketdb::{filter, PocketValue};
@@ -194,20 +193,99 @@ use pocketdb::query::UpdateExpression;
 users.update_one(
     &filter! { "name" => == "Alice" },
     &UpdateExpression::new()
-        .set("email", PocketValue::String("alice@new.com".to_string()))
+        .set("email", PocketValue::String("alice@new.com".into()))
         .inc("age", PocketValue::Int(1))
-        .push("tags", PocketValue::String("birthday".to_string())),
+        .push("tags", PocketValue::String("verified".into()))
+        .unset("temporary_field"),
 )?;
 ```
 
-## Update Many
+## Update One vs Update Many
 
-Apply the same update to all matching documents:
+| Method | Behavior |
+|--------|----------|
+| `update_one` | Updates only the first matching document |
+| `update_many` | Updates all matching documents |
 
 ```rust
-// Give all active users a "verified" field
-users.update_many(
-    &filter! { "active" => == true },
-    &UpdateExpression::new().set("verified", PocketValue::Bool(true)),
-)?;
+// Update first matching document
+users.update_one(&filter, &update)?;
+
+// Update all matching documents
+let count = users.update_many(&filter, &update)?;
+println!("Updated {} documents", count);
+```
+
+## Using the `update!` Macro
+
+```rust
+use pocketdb::update;
+
+let update = update! {
+    "$set" => { "name" => "Bob" },
+    "$inc" => { "age" => 1 }
+};
+
+users.update_one(&filter! { "name" => == "Alice" }, &update)?;
+```
+
+## Complete Example
+
+```rust
+use pocketdb::{Database, doc, filter, PocketValue};
+use pocketdb::query::UpdateExpression;
+
+fn main() -> pocketdb::Result<()> {
+    let db = Database::open("updates_example.pdb")?;
+    let products = db.collection("products")?;
+
+    // Insert sample data
+    products.insert(doc! {
+        "name" => "Laptop",
+        "price" => 999,
+        "stock" => 50,
+        "tags" => ["electronics", "computer"],
+        "active" => true
+    })?;
+
+    // Set a field
+    products.update_one(
+        &filter! { "name" => == "Laptop" },
+        &UpdateExpression::new().set("on_sale", PocketValue::Bool(true)),
+    )?;
+
+    // Increment stock
+    products.update_one(
+        &filter! { "name" => == "Laptop" },
+        &UpdateExpression::new().inc("stock", PocketValue::Int(10)),
+    )?;
+
+    // Apply discount
+    products.update_one(
+        &filter! { "name" => == "Laptop" },
+        &UpdateExpression::new().mul("price", PocketValue::Float(0.9)),
+    )?;
+
+    // Add tag
+    products.update_one(
+        &filter! { "name" => == "Laptop" },
+        &UpdateExpression::new().push("tags", PocketValue::String("sale".into())),
+    )?;
+
+    // Chained update
+    products.update_one(
+        &filter! { "name" => == "Laptop" },
+        &UpdateExpression::new()
+            .set("last_updated", PocketValue::String("2024-01-01".into()))
+            .inc("version", PocketValue::Int(1)),
+    )?;
+
+    // Verify
+    let product = products.find_one(&filter! { "name" => == "Laptop" }).unwrap();
+    println!("Price: {:?}", product.get("price"));
+    println!("Stock: {:?}", product.get("stock"));
+    println!("Tags: {:?}", product.get("tags"));
+
+    Ok(())
+}
 ```

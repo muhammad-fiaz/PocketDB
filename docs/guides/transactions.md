@@ -10,6 +10,21 @@ keywords: pocketdb, rust, embedded, database, transactions, acid, snapshot isola
 
 PocketDB supports multi-collection, multi-document ACID transactions. Operations are buffered in-memory and applied atomically on commit.
 
+## Installation
+
+Add PocketDB to your `Cargo.toml`:
+
+```toml
+[dependencies]
+pocketdb = "0.1"
+```
+
+Or via the command line:
+
+```bash
+cargo add pocketdb
+```
+
 ## Basic Usage
 
 ### Begin a Transaction

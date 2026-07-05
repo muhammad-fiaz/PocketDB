@@ -10,6 +10,21 @@ keywords: pocketdb, rust, embedded, database, document api, objectid, pocketvalu
 
 The `Document` struct is the primary data unit stored in PocketDB collections.
 
+## Installation
+
+Add PocketDB to your `Cargo.toml`:
+
+```toml
+[dependencies]
+pocketdb = "0.1"
+```
+
+Or via the command line:
+
+```bash
+cargo add pocketdb
+```
+
 ## Import
 
 ```rust

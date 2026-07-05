@@ -1,27 +1,26 @@
 ---
 title: Aggregation Pipelines | PocketDB
 description: Guide to analyzing and grouping data using aggregation pipelines in PocketDB, a fast embedded NoSQL database.
-keywords: pocketdb, rust, embedded, database, aggregation pipeline, match, group, project, unwind, nosql analytics
+keywords: pocketdb, rust, embedded, database, aggregation pipeline, match, group, project, unwind, nosql analytics, lookup, sort
 ---
-
 
 # Aggregation Pipelines
 
+PocketDB supports a full aggregation pipeline for data analysis and transformation. Pipelines process documents through a sequence of stages, where each stage's output becomes the next stage's input.
 
-PocketDB supports aggregation pipelines for data analysis and transformation.
+## Installation
 
-## Basic Usage
+Add PocketDB to your `Cargo.toml`:
 
-```rust
-use pocketdb::query::{AggregationPipeline, PipelineStage};
-use pocketdb::query::filter::Filter;
-use pocketdb::query::sort::SortField;
+```toml
+[dependencies]
+pocketdb = "0.1"
+```
 
-let results = collection.aggregate()
-    .match_(Filter::gte("age", PocketValue::Int(18)))
-    .sort(vec![SortField::asc("name")])
-    .limit(10)
-    .execute(&collection.all_documents());
+Or via the command line:
+
+```bash
+cargo add pocketdb
 ```
 
 ## Pipeline Stages
@@ -31,7 +30,7 @@ let results = collection.aggregate()
 Filters documents using a `Filter` expression:
 
 ```rust
-use pocketdb::query::{AggregationPipeline, PipelineStage};
+use pocketdb::query::AggregationPipeline;
 use pocketdb::{filter, PocketValue};
 
 let results = collection.aggregate()
@@ -44,7 +43,7 @@ let results = collection.aggregate()
 Sort by one or more fields:
 
 ```rust
-use pocketdb::query::{AggregationPipeline, SortField, SortDirection};
+use pocketdb::query::{AggregationPipeline, SortField};
 
 let results = collection.aggregate()
     .sort(vec![
@@ -112,6 +111,66 @@ let results = collection.aggregate()
 // Returns: [{ "total": 42 }]
 ```
 
+### `$sample` — Random Selection
+
+Randomly select N documents from the input:
+
+```rust
+let results = collection.aggregate()
+    .sample(5)
+    .execute(&collection.all_documents());
+// Returns 5 random documents
+```
+
+### `$set` — Add/Modify Fields
+
+Add new fields or overwrite existing ones:
+
+```rust
+use pocketdb::PocketValue;
+use std::collections::HashMap;
+
+let mut fields = HashMap::new();
+fields.insert("full_name".to_string(), PocketValue::String("Alice Smith".into()));
+
+let results = collection.aggregate()
+    .set(fields)
+    .execute(&collection.all_documents());
+```
+
+### `$unset` — Remove Fields
+
+Remove specified fields from documents:
+
+```rust
+let results = collection.aggregate()
+    .unset(vec!["password".to_string(), "internal_id".to_string()])
+    .execute(&collection.all_documents());
+```
+
+### `$replaceRoot` — Replace Document Root
+
+Replace the entire document with a field value:
+
+```rust
+let results = collection.aggregate()
+    .replace_root("address")
+    .execute(&collection.all_documents());
+// Input:  { "_id": "...", "name": "Alice", "address": { "city": "NYC" } }
+// Output: { "city": "NYC" }
+```
+
+### `$sortByCount` — Sort by Count
+
+Sort documents by count in descending order (useful after `$group`):
+
+```rust
+let results = collection.aggregate()
+    .unwind("tags")
+    .add_stage(PipelineStage::SortByCount)
+    .execute(&collection.all_documents());
+```
+
 ## Grouping
 
 ### `$group` — Group by Field
@@ -119,7 +178,7 @@ let results = collection.aggregate()
 Group documents by a field and apply accumulators:
 
 ```rust
-use pocketdb::query::{Accumulator, AccumulatorOp};
+use pocketdb::query::{AggregationPipeline, PipelineStage, Accumulator, AccumulatorOp};
 
 let results = collection.aggregate()
     .add_stage(PipelineStage::Group {
@@ -142,16 +201,16 @@ let results = collection.aggregate()
 
 ### Accumulator Operations
 
-| Operation | Description |
-|-----------|-------------|
-| `Sum` | Sum of numeric values |
-| `Avg` | Average of numeric values |
-| `Min` | Minimum value |
-| `Max` | Maximum value |
-| `Push` | Collect values into an array |
-| `First` | First value in the group |
-| `Last` | Last value in the group |
-| `Count` | Count of documents |
+| Operation | Description | Input Type |
+|-----------|-------------|------------|
+| `Sum` | Sum of numeric values | Int, Float |
+| `Avg` | Average of numeric values | Int, Float |
+| `Min` | Minimum value | Any ordered type |
+| `Max` | Maximum value | Any ordered type |
+| `Push` | Collect values into an array | Any |
+| `First` | First value in the group | Any |
+| `Last` | Last value in the group | Any |
+| `Count` | Count of documents | Any (uses `_id`) |
 
 ### Global Group (No ID)
 
@@ -169,6 +228,65 @@ let results = collection.aggregate()
             },
         ],
     })
+    .execute(&collection.all_documents());
+```
+
+### Group with Multiple Accumulators
+
+```rust
+let results = collection.aggregate()
+    .add_stage(PipelineStage::Group {
+        id: Some("category".to_string()),
+        accumulators: vec![
+            Accumulator { field: "total_sales".to_string(), op: AccumulatorOp::Sum, input_field: "amount".to_string() },
+            Accumulator { field: "avg_sale".to_string(), op: AccumulatorOp::Avg, input_field: "amount".to_string() },
+            Accumulator { field: "min_sale".to_string(), op: AccumulatorOp::Min, input_field: "amount".to_string() },
+            Accumulator { field: "max_sale".to_string(), op: AccumulatorOp::Max, input_field: "amount".to_string() },
+            Accumulator { field: "deal_count".to_string(), op: AccumulatorOp::Count, input_field: "amount".to_string() },
+        ],
+    })
+    .sort(vec![SortField::desc("total_sales")])
+    .execute(&collection.all_documents());
+```
+
+## Lookup (Joins)
+
+### `$lookup` — Join with Another Collection
+
+```rust
+use pocketdb::query::relationship_lookup::{LookupStage, JoinType};
+
+// Left outer join (default)
+let results = collection.aggregate()
+    .add_stage(PipelineStage::Lookup(
+        LookupStage::new("orders", "user_id", "customer_id", "purchases")
+            .with_join_type(JoinType::LeftOuter)
+    ))
+    .execute(&collection.all_documents());
+```
+
+See [Joins Guide](/guides/joins) for all 4 join types.
+
+## Chaining Stages
+
+Pipeline stages are executed in order — each stage's output becomes the next stage's input:
+
+```rust
+let results = collection.aggregate()
+    .match_(filter! { "status" => == "active" })  // 1. Filter
+    .unwind("tags")                                // 2. Unwind arrays
+    .add_stage(PipelineStage::Group {              // 3. Group
+        id: Some("tags".to_string()),
+        accumulators: vec![
+            Accumulator {
+                field: "count".to_string(),
+                op: AccumulatorOp::Count,
+                input_field: "tags".to_string(),
+            },
+        ],
+    })
+    .sort(vec![SortField::desc("count")])          // 4. Sort
+    .limit(10)                                      // 5. Limit
     .execute(&collection.all_documents());
 ```
 
@@ -215,25 +333,21 @@ fn analyze_sales(db: &Database) -> pocketdb::Result<()> {
 }
 ```
 
-## Chaining Stages
+## Pipeline Stage Reference
 
-Pipeline stages are executed in order — each stage's output becomes the next stage's input:
-
-```rust
-let results = collection.aggregate()
-    .match_(filter! { "status" => == "active" })  // 1. Filter
-    .unwind("tags")                                // 2. Unwind arrays
-    .add_stage(PipelineStage::Group {              // 3. Group
-        id: Some("tags".to_string()),
-        accumulators: vec![
-            Accumulator {
-                field: "count".to_string(),
-                op: AccumulatorOp::Count,
-                input_field: "tags".to_string(),
-            },
-        ],
-    })
-    .sort(vec![SortField::desc("count")])          // 4. Sort
-    .limit(10)                                      // 5. Limit
-    .execute(&collection.all_documents());
-```
+| Stage | Method | Description |
+|-------|--------|-------------|
+| `$match` | `.match_(filter)` | Filter documents |
+| `$sort` | `.sort(fields)` | Order by fields |
+| `$limit` | `.limit(n)` | Take first N |
+| `$skip` | `.skip(n)` | Skip first N |
+| `$project` | `.project(proj)` | Select/exclude fields |
+| `$unwind` | `.unwind(field)` | Deconstruct arrays |
+| `$count` | `.count(name)` | Count documents |
+| `$sample` | `.sample(n)` | Random N documents |
+| `$set` | `.set(fields)` | Add/modify fields |
+| `$unset` | `.unset(fields)` | Remove fields |
+| `$replaceRoot` | `.replace_root(field)` | Replace doc root |
+| `$sortByCount` | `.add_stage(SortByCount)` | Sort by count desc |
+| `$group` | `.add_stage(Group{...})` | Group by field |
+| `$lookup` | `.add_stage(Lookup(...))` | Join collections |

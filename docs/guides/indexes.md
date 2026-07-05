@@ -10,6 +10,21 @@ keywords: pocketdb, rust, embedded, database, index, btree, hash, ttl index, que
 
 Indexes improve query performance by allowing the database to look up documents without scanning the entire collection. PocketDB supports three index types.
 
+## Installation
+
+Add PocketDB to your `Cargo.toml`:
+
+```toml
+[dependencies]
+pocketdb = "0.1"
+```
+
+Or via the command line:
+
+```bash
+cargo add pocketdb
+```
+
 ## B+Tree Index
 
 B+Tree indexes support equality lookups, range queries, and sorted retrieval.

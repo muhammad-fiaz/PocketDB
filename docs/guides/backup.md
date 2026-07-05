@@ -10,6 +10,21 @@ keywords: pocketdb, rust, embedded, database, backup, restore, json export, json
 
 PocketDB provides hot backup and JSON export/import utilities.
 
+## Installation
+
+Add PocketDB to your `Cargo.toml`:
+
+```toml
+[dependencies]
+pocketdb = "0.1"
+```
+
+Or via the command line:
+
+```bash
+cargo add pocketdb
+```
+
 ## Hot Backup
 
 Create a consistent backup of the database while it's running:
@@ -104,6 +119,40 @@ let count = db.import_collection_json("users", "users_export.json")?;
 println!("Restored {} users", count);
 ```
 
+## Repair and Cleanup
+
+### Validate Integrity
+
+```rust
+let db = Database::open("mydata.pdb")?;
+if !db.validate()? {
+    eprintln!("Corruption detected");
+}
+```
+
+### Repair Corrupted Database
+
+```rust
+// Static method — works even if the database can't be opened
+let corrupted = Database::repair("mydata.pdb")?;
+```
+
+### Clean Up Orphaned Files
+
+If you delete a `.pdb` file but the `.pocketdb/` directory still has WAL files:
+
+```rust
+// Returns true if cleanup was performed
+Database::cleanup_orphaned("mydata.pdb")?;
+```
+
+### Compact
+
+```rust
+let db = Database::open("mydata.pdb")?;
+db.compact()?; // Flushes data and cleans WAL
+```
+
 ## Best Practices
 
 1. **Regular backups** — schedule hot backups during low-traffic periods
@@ -111,3 +160,4 @@ println!("Restored {} users", count);
 3. **Keep multiple backups** — maintain rolling backups for point-in-time recovery
 4. **Export before migrating** — use JSON export as a safety net before schema changes
 5. **Monitor file size** — check `db.stats().file_size` to plan storage
+6. **Validate after crashes** — use `db.validate()` to check integrity

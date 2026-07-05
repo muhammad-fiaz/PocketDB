@@ -1,14 +1,27 @@
 ---
 title: Collections | PocketDB
 description: Guide to managing document collections in PocketDB, a fast embedded NoSQL database.
-keywords: pocketdb, rust, embedded, database, collections, schemas, validation, document group
+keywords: pocketdb, rust, embedded, database, collections, schemas, validation, document group, CRUD, bulk write
 ---
-
 
 # Collections
 
-
 A collection is a group of documents with a name. Collections are created lazily when you first request them.
+
+## Installation
+
+Add PocketDB to your `Cargo.toml`:
+
+```toml
+[dependencies]
+pocketdb = "0.1"
+```
+
+Or via the command line:
+
+```bash
+cargo add pocketdb
+```
 
 ## Getting a Collection
 
@@ -33,7 +46,8 @@ use pocketdb::doc;
 
 let id = users.insert(doc! {
     "name" => "Alice",
-    "age" => 30
+    "age" => 30,
+    "email" => "alice@example.com"
 })?;
 
 println!("Inserted with ID: {}", id);
@@ -69,17 +83,29 @@ match user {
 }
 ```
 
-### Find All
+### Find All Matching
 
 ```rust
 use pocketdb::filter;
 
-let results = users.find(filter! { "age" => > 25 })
-    .run(&users.all_documents())?;
+let results = users.find(&filter! { "age" => > 25 });
 
 for doc in &results {
     println!("{}", doc);
 }
+```
+
+### Query Builder (Sort + Skip + Limit)
+
+```rust
+use pocketdb::{filter, PocketValue};
+use pocketdb::query::SortDirection;
+
+let results = users.query(&filter! { "age" => > 18 })
+    .sort("age", SortDirection::Asc)
+    .skip(10)
+    .limit(20)
+    .exec();
 ```
 
 ### Count Documents
@@ -96,9 +122,9 @@ println!("Users over 25: {}", count);
 ```rust
 use pocketdb::filter;
 
-let colors = products.distinct("color", &filter::always_true())?;
-for color in &colors {
-    println!("Color: {}", color);
+let cities = users.distinct("city", &filter::always_true())?;
+for city in &cities {
+    println!("City: {}", city);
 }
 ```
 
@@ -128,6 +154,22 @@ let count = users.update_many(
 
 println!("Updated {} documents", count);
 ```
+
+### Update Operators
+
+| Operator | Description | Example |
+|----------|-------------|---------|
+| `$set` | Set a field value | `.set("name", value)` |
+| `$unset` | Remove a field | `.unset("name")` |
+| `$inc` | Increment a numeric field | `.inc("age", PocketValue::Int(1))` |
+| `$mul` | Multiply a numeric field | `.mul("price", PocketValue::Float(1.1))` |
+| `$min` | Set to minimum of current and new | `.min("score", PocketValue::Int(50))` |
+| `$max` | Set to maximum of current and new | `.max("score", PocketValue::Int(100))` |
+| `$push` | Append to array | `.push("tags", PocketValue::String("new".into()))` |
+| `$addToSet` | Add to array if not present | `.addToSet("tags", value)` |
+| `$pop` | Remove first/last array element | `.pop("tags")` |
+| `$pull` | Remove matching array elements | `.pull("tags", value)` |
+| `$rename` | Rename a field | `.rename("old_name", "new_name")` |
 
 ## Replacing Documents
 
@@ -184,6 +226,10 @@ let ops = vec![
         UpdateExpression::new().inc("age", PocketValue::Int(1)),
     ),
     BulkOp::DeleteMany(filter! { "active" => == false }),
+    BulkOp::ReplaceOne(
+        filter! { "name" => == "Bob" },
+        doc! { "name" => "Bob", "age" => 26, "updated" => true },
+    ),
 ];
 
 let affected = users.bulk_write(ops)?;
@@ -200,14 +246,36 @@ users.create_index(IndexSpec::single("email").unique(true))?;
 // Create a hash index
 users.create_index(IndexSpec::single("username").hash())?;
 
+// Create a TTL index (expire after 1 hour)
+users.create_index(IndexSpec::single("session_token").ttl(3_600_000))?;
+
+// Compound index
+users.create_index(IndexSpec::compound(&["country", "city"]))?;
+
 // List indexes
 let indexes = users.list_indexes();
 
 // Drop an index
 users.drop_index("email_idx")?;
+
+// Rebuild all indexes
+users.reindex()?;
 ```
 
 See [Indexes Guide](/guides/indexes) for more details.
+
+## Schema Validation
+
+```rust
+use pocketdb::collection::CollectionSchema;
+
+let mut schema = CollectionSchema::new();
+schema.require_field("name", "string");
+schema.require_field("age", "int");
+users.set_schema(schema);
+
+// Now inserts without "name" or "age" fields will fail
+```
 
 ## Query Plans
 
@@ -217,8 +285,23 @@ Use `explain` to see which index a query uses:
 use pocketdb::{filter, PocketValue};
 
 let plan = users.explain(&filter! { "email" => == "alice@example.com" });
-println!("Scan type: {:?}", plan.scan_type);
-println!("Used index: {:?}", plan.used_index);
+println!("Scan type: {:?}", plan.scan);
+println!("Used index: {:?}", plan.index);
+```
+
+## TTL Sweep
+
+Periodically sweep expired TTL documents:
+
+```rust
+let purged = users.sweep_ttl()?;
+println!("Removed {} expired documents", purged);
+```
+
+## Drop All Documents
+
+```rust
+users.drop_documents()?;
 ```
 
 ## Collection Info
@@ -247,4 +330,39 @@ for name in &names {
 
 // Drop a collection
 db.drop_collection("old_collection")?;
+```
+
+## Complete Example
+
+```rust
+use pocketdb::{Database, doc, filter, PocketValue};
+use pocketdb::query::UpdateExpression;
+
+fn main() -> pocketdb::Result<()> {
+    let db = Database::open("collections_example.pdb")?;
+    let users = db.collection("users")?;
+
+    // Insert
+    users.insert(doc! { "name" => "Alice", "age" => 30, "active" => true })?;
+    users.insert(doc! { "name" => "Bob", "age" => 25, "active" => false })?;
+    users.insert(doc! { "name" => "Charlie", "age" => 35, "active" => true })?;
+
+    // Query
+    let active = users.find(&filter! { "active" => == true });
+    println!("Active users: {}", active.len());
+
+    // Update
+    users.update_one(
+        &filter! { "name" => == "Alice" },
+        &UpdateExpression::new().set("age", PocketValue::Int(31)),
+    )?;
+
+    // Delete
+    users.delete_one(&filter! { "name" => == "Bob" })?;
+
+    // Stats
+    println!("Remaining: {}", users.len());
+
+    Ok(())
+}
 ```

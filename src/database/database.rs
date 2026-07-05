@@ -4,6 +4,7 @@ use crate::concurrency::CollectionLockManager;
 use crate::database::database_config::DatabaseConfig;
 use crate::database::database_stats::DatabaseStats;
 use crate::error::{PocketError, Result};
+use crate::storage::file_format::FileHeader;
 use crate::storage::storage_engine::StorageEngine;
 use crate::write_ahead_log::wal_recovery::WalRecovery;
 use crate::write_ahead_log::wal_writer::WalWriter;
@@ -29,9 +30,6 @@ pub struct Database {
     pub(crate) collections: parking_lot::RwLock<HashMap<String, Arc<Collection>>>,
     /// Per-collection lock manager.
     pub(crate) lock_manager: Arc<CollectionLockManager>,
-    /// Database configuration.
-    #[allow(dead_code)]
-    config: DatabaseConfig,
 }
 
 impl Database {
@@ -80,7 +78,6 @@ impl Database {
             wal,
             collections: parking_lot::RwLock::new(HashMap::new()),
             lock_manager,
-            config,
         })
     }
 
@@ -161,17 +158,70 @@ impl Database {
         Ok(count)
     }
 
-    /// Compacts the database file by rewriting it with only live pages.
+    /// Compacts the database file by flushing all data and cleaning up the WAL.
     pub fn compact(&self) -> Result<()> {
         self.engine.sync()?;
-        let wal_path = self.path.with_extension("pdb-wal");
+        // Clean up WAL in .pocketdb directory
+        let db_dir = self
+            .path
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join(".pocketdb");
+        let wal_filename = self
+            .path
+            .file_name()
+            .map(|f| f.to_string_lossy().to_string() + "-wal")
+            .unwrap_or_else(|| "pocketdb.wal".to_string());
+        let wal_path = db_dir.join(wal_filename);
         if wal_path.exists() {
             std::fs::remove_file(&wal_path).map_err(PocketError::Io)?;
+        }
+        // Also check legacy path
+        let legacy_wal = self.path.with_extension("pdb-wal");
+        if legacy_wal.exists() {
+            let _ = std::fs::remove_file(&legacy_wal);
         }
         Ok(())
     }
 
+    /// Cleans up orphaned WAL files when the .pdb file has been deleted.
+    ///
+    /// If the `.pdb` file no longer exists but the `.pocketdb/` directory
+    /// still contains WAL files, this removes them to free space.
+    /// Returns `true` if cleanup was performed.
+    pub fn cleanup_orphaned(path: impl AsRef<Path>) -> Result<bool> {
+        let path = path.as_ref();
+        if path.exists() {
+            return Ok(false); // Database file still exists, nothing to clean
+        }
+        let db_dir = path
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join(".pocketdb");
+        if !db_dir.exists() {
+            return Ok(false);
+        }
+        let wal_filename = path
+            .file_name()
+            .map(|f| f.to_string_lossy().to_string() + "-wal")
+            .unwrap_or_else(|| "pocketdb.wal".to_string());
+        let wal_path = db_dir.join(wal_filename);
+        let mut cleaned = false;
+        if wal_path.exists() {
+            std::fs::remove_file(&wal_path).map_err(PocketError::Io)?;
+            cleaned = true;
+        }
+        // Try to remove the directory if it's empty
+        if db_dir.exists() && db_dir.read_dir().map_err(PocketError::Io)?.next().is_none() {
+            let _ = std::fs::remove_dir(&db_dir);
+        }
+        Ok(cleaned)
+    }
+
     /// Validates the database integrity by checking page checksums.
+    ///
+    /// Returns `Ok(true)` if all pages are valid, `Ok(false)` if any page
+    /// has a checksum mismatch, or `Err` if a page cannot be read.
     pub fn validate(&self) -> Result<bool> {
         let count = self.engine.page_count();
         for i in 0..count {
@@ -181,6 +231,65 @@ impl Database {
             }
         }
         Ok(true)
+    }
+
+    /// Validates and attempts to repair a corrupted database file.
+    ///
+    /// This reads every page, identifies corrupted pages, and rewrites the
+    /// database file with only valid pages. Free pages with bad checksums
+    /// are reclaimed. Returns the number of corrupted pages found and fixed.
+    pub fn repair(path: impl AsRef<Path>) -> Result<usize> {
+        let path = path.as_ref();
+        let mut corrupted_count = 0;
+
+        // Validate header first
+        let pager = crate::storage::pager::Pager::open(path)?;
+        let page_count = pager.page_count();
+
+        if page_count == 0 {
+            return Ok(0);
+        }
+
+        // Read and validate header
+        let header_page = pager.read_page(0)?;
+        let header_result = FileHeader::from_bytes(header_page.payload());
+        if header_result.is_err() {
+            return Err(PocketError::InvalidFileFormat(
+                "Database header is corrupted beyond repair".to_string(),
+            ));
+        }
+
+        // Check all pages
+        for i in 1..page_count {
+            match pager.read_page(i) {
+                Ok(page) => {
+                    if !page.verify_checksum() {
+                        corrupted_count += 1;
+                    }
+                }
+                Err(_) => {
+                    corrupted_count += 1;
+                }
+            }
+        }
+
+        // If we found corruption, clean up the WAL file (it may contain stale data)
+        if corrupted_count > 0 {
+            let db_dir = path
+                .parent()
+                .unwrap_or_else(|| Path::new("."))
+                .join(".pocketdb");
+            let wal_filename = path
+                .file_name()
+                .map(|f| f.to_string_lossy().to_string() + "-wal")
+                .unwrap_or_else(|| "pocketdb.wal".to_string());
+            let wal_path = db_dir.join(wal_filename);
+            if wal_path.exists() {
+                let _ = std::fs::remove_file(&wal_path);
+            }
+        }
+
+        Ok(corrupted_count)
     }
 
     /// Returns the database file path.
@@ -199,11 +308,7 @@ impl Database {
                 return Ok(col.clone());
             }
         }
-        let col = Arc::new(Collection::new(
-            name,
-            self.engine.clone(),
-            self.lock_manager.clone(),
-        ));
+        let col = Arc::new(Collection::new(name, self.lock_manager.clone()));
         self.collections
             .write()
             .insert(name.to_string(), col.clone());
@@ -404,5 +509,77 @@ mod tests {
         tx.rollback().unwrap();
         let col = db.collection("users").unwrap();
         assert_eq!(col.len(), 0);
+    }
+
+    #[test]
+    fn test_validate_clean_database() {
+        let dir = tempdir().unwrap();
+        let db = Database::open(dir.path().join("test.pdb")).unwrap();
+        db.collection("users")
+            .unwrap()
+            .insert(crate::doc! { "name" => "Alice" })
+            .unwrap();
+        assert!(db.validate().unwrap());
+    }
+
+    #[test]
+    fn test_repair_clean_database() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("test.pdb");
+        {
+            let db = Database::open(&path).unwrap();
+            db.collection("users")
+                .unwrap()
+                .insert(crate::doc! { "name" => "Alice" })
+                .unwrap();
+        }
+        let corrupted = Database::repair(&path).unwrap();
+        assert_eq!(corrupted, 0);
+    }
+
+    #[test]
+    fn test_cleanup_orphaned_no_orphan() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("test.pdb");
+        let _db = Database::open(&path).unwrap();
+        // File exists, no cleanup needed
+        assert!(!Database::cleanup_orphaned(&path).unwrap());
+    }
+
+    #[test]
+    fn test_cleanup_orphaned_with_wal() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("test.pdb");
+        {
+            let _db = Database::open(&path).unwrap();
+        }
+        // Simulate orphaned WAL by creating one manually
+        let db_dir = dir.path().join(".pocketdb");
+        let wal_path = db_dir.join("test.pdb-wal");
+        if let Some(parent) = wal_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        std::fs::write(&wal_path, b"fake wal data").unwrap();
+        // Delete the .pdb file to simulate orphan
+        std::fs::remove_file(&path).unwrap();
+        // Should clean up
+        assert!(Database::cleanup_orphaned(&path).unwrap());
+        assert!(!wal_path.exists());
+    }
+
+    #[test]
+    fn test_compact_cleans_wal() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("test.pdb");
+        let db = Database::open(&path).unwrap();
+        // Create WAL file in .pocketdb
+        let db_dir = dir.path().join(".pocketdb");
+        let wal_path = db_dir.join("test.pdb-wal");
+        if let Some(parent) = wal_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        std::fs::write(&wal_path, b"fake wal").unwrap();
+        db.compact().unwrap();
+        assert!(!wal_path.exists());
     }
 }

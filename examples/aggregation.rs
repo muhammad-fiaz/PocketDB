@@ -16,13 +16,13 @@ fn main() -> pocketdb::Result<()> {
 
     let docs = orders.all_documents();
     let pipeline = AggregationPipeline::new().count("total");
-    let result = pipeline.execute(&docs);
+    let result = pipeline.execute(&docs)?;
     println!("Total orders: {:?}", result);
 
     let pipeline = AggregationPipeline::new()
         .sort(vec![SortField::desc("quantity")])
         .limit(2);
-    let result = pipeline.execute(&docs);
+    let result = pipeline.execute(&docs)?;
     println!("Top 2 orders by quantity: {} results", result.len());
 
     println!("aggregation example completed successfully");

@@ -10,6 +10,21 @@ keywords: pocketdb, rust, embedded, database, joins, lookup, relationship, inner
 
 PocketDB supports all four join types via the `$lookup` stage in aggregation pipelines, enabling you to combine documents from multiple collections.
 
+## Installation
+
+Add PocketDB to your `Cargo.toml`:
+
+```toml
+[dependencies]
+pocketdb = "0.1"
+```
+
+Or via the command line:
+
+```bash
+cargo add pocketdb
+```
+
 ## Lookup Stage
 
 ### Basic Syntax

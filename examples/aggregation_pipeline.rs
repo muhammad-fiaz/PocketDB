@@ -42,7 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PocketValue::String("electronics".into()),
         ))
         .count("total")
-        .execute(&all_docs);
+        .execute(&all_docs)?;
     println!(
         "\nElectronics records: {:?}",
         electronics_count[0].get("total")
@@ -71,7 +71,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ],
         })
         .sort(vec![SortField::desc("total_revenue")])
-        .execute(&all_docs);
+        .execute(&all_docs)?;
     println!("\nRevenue by category:");
     for doc in &by_category {
         println!(
@@ -97,13 +97,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tagged_docs = vec![tagged];
     let unwound = AggregationPipeline::new()
         .unwind("tags")
-        .execute(&tagged_docs);
+        .execute(&tagged_docs)?;
     println!("\nUnwound tags: {} documents", unwound.len()); // 3
 
     // --- $project (include only rep, category) ---
     let projected = AggregationPipeline::new()
         .project(Projection::include(&["rep", "category"]))
-        .execute(&all_docs);
+        .execute(&all_docs)?;
     println!("\nProjected fields:");
     assert!(
         projected[0].get("price").is_none(),
@@ -120,7 +120,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .sort(vec![SortField::desc("revenue")])
         .skip(3)
         .limit(3)
-        .execute(&all_docs);
+        .execute(&all_docs)?;
     println!(
         "\nPage 2 of sales (sorted by revenue desc): {} docs",
         page2.len()
@@ -130,7 +130,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let with_vat = AggregationPipeline::new()
         .set("vat_rate", PocketValue::Float(0.2))
         .unset("qty")
-        .execute(&all_docs);
+        .execute(&all_docs)?;
     assert!(with_vat[0].get("vat_rate").is_some());
     assert!(with_vat[0].get("qty").is_none());
     println!("\nSet vat_rate, unset qty on all docs ✅");

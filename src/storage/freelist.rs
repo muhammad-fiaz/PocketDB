@@ -57,12 +57,6 @@ impl Freelist {
             None
         }
     }
-
-    /// Returns a clone of all free page numbers, sorted in descending order.
-    #[allow(dead_code)]
-    pub(crate) fn all(&self) -> Vec<u64> {
-        self.free_pages.read().clone()
-    }
 }
 
 impl Default for Freelist {

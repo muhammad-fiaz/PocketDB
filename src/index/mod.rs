@@ -8,18 +8,6 @@ pub use hash_index::HashIndex;
 pub use index_manager::{IndexManager, IndexSpec, IndexType};
 pub use ttl_index::TtlIndex;
 
-/// The type of an index.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[allow(dead_code)]
-pub(crate) enum IndexKind {
-    /// B+Tree index for sorted and range queries.
-    BTree,
-    /// Hash index for O(1) equality lookups.
-    Hash,
-    /// TTL index for automatic document expiration.
-    Ttl,
-}
-
 /// A single entry in an index.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct IndexEntry {

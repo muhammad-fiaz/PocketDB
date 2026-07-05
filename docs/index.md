@@ -9,7 +9,7 @@ hero:
   text: A fast, embedded, single-file NoSQL document database for Rust
   tagline: A fast, embedded NoSQL document database built entirely from scratch in Rust
   image:
-    src: /PocketDB/logo.svg
+    src: /logo.svg
     alt: PocketDB Logo
   actions:
     - theme: brand
@@ -63,19 +63,24 @@ fn main() -> pocketdb::Result<()> {
     })?;
 
     // Query with filters
-    let filter = filter! { "age" => > 18, "active" => == true };
-    let results = users.find(filter).run(&users.all_documents())?;
+    let results = users.find(&filter! { "age" => > 18, "active" => == true });
 
     println!("Found {} users", results.len());
     Ok(())
 }
 ```
 
-## Install
+## Installation
 
 Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
 pocketdb = "0.1"
+```
+
+Or via the command line:
+
+```bash
+cargo add pocketdb
 ```

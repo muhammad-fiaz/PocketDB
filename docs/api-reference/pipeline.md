@@ -10,6 +10,21 @@ keywords: pocketdb, rust, embedded, database, pipeline api, aggregation stages, 
 
 The `AggregationPipeline` struct provides a fluent builder for aggregation pipelines.
 
+## Installation
+
+Add PocketDB to your `Cargo.toml`:
+
+```toml
+[dependencies]
+pocketdb = "0.1"
+```
+
+Or via the command line:
+
+```bash
+cargo add pocketdb
+```
+
 ## Import
 
 ```rust

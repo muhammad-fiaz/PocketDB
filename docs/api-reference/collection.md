@@ -10,6 +10,21 @@ keywords: pocketdb, rust, embedded, database, collection api, crud operations, f
 
 The `Collection` struct provides CRUD operations, indexing, and aggregation for a group of documents.
 
+## Installation
+
+Add PocketDB to your `Cargo.toml`:
+
+```toml
+[dependencies]
+pocketdb = "0.1"
+```
+
+Or via the command line:
+
+```bash
+cargo add pocketdb
+```
+
 ## Import
 
 ```rust
