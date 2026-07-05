@@ -1,0 +1,28 @@
+name: Help Request
+description: Get help using PocketDB
+title: "[Help]: "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask a question about using PocketDB.
+        Before opening, please check the [documentation](https://muhammad-fiaz.github.io/PocketDB/) and existing issues.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What do you need help with?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Code / Context
+      description: Share relevant code, config, or error messages.
+      render: rust
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
+      description: Describe steps you have already attempted.

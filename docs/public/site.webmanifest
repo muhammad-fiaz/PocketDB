@@ -1,0 +1,26 @@
+{
+  "name": "PocketDB",
+  "short_name": "PocketDB",
+  "description": "A fast, embedded, single-file NoSQL document database for Rust with MongoDB-equivalent semantics.",
+  "start_url": "/PocketDB/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#F59E0B",
+  "icons": [
+    {
+      "src": "/PocketDB/logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/PocketDB/logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/PocketDB/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

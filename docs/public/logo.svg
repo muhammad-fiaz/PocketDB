@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <rect width="120" height="120" rx="24" fill="#1a1a2e"/>
+  <ellipse cx="60" cy="32" rx="32" ry="12" fill="#F59E0B" opacity="0.9"/>
+  <path d="M28 32v20c0 6.627 14.33 12 32 12s32-5.373 32-12V32" stroke="#F59E0B" stroke-width="2" fill="none" opacity="0.5"/>
+  <path d="M28 52v20c0 6.627 14.33 12 32 12s32-5.373 32-12V52" stroke="#F59E0B" stroke-width="2" fill="none" opacity="0.3"/>
+  <ellipse cx="60" cy="32" rx="32" ry="12" fill="#F59E0B"/>
+  <text x="60" y="37" font-family="Arial, sans-serif" font-size="13" font-weight="bold" fill="#1a1a2e" text-anchor="middle">DB</text>
+  <circle cx="92" cy="22" r="4" fill="#22c55e"/>
+</svg>

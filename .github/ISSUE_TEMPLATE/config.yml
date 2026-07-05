@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://muhammad-fiaz.github.io/PocketDB/
+    about: Check the documentation for usage guides and API reference
+  - name: Discussions
+    url: https://github.com/muhammad-fiaz/PocketDB/discussions
+    about: Ask questions and discuss PocketDB with the community
