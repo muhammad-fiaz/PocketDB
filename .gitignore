@@ -24,7 +24,6 @@ pnpm-lock.yaml
 
 # === IDE / Editor ===
 .idea/
-.vscode/
 *.swp
 *.swo
 *~
@@ -47,3 +46,4 @@ Desktop.ini
 *.dll
 *.rlib
 *.lib
+config.bat
